@@ -1,0 +1,183 @@
+# NIP-10 Client
+
+A comprehensive Nostr client implementing multiple NIPs for a rich social media experience with text notes, threads, reactions, and collaborative editing.
+
+## Features
+
+### Core NIPs Implemented
+
+#### NIP-10: Text Notes and Threads
+- Full thread support with root/reply markers
+- Proper NIP-10 compliant `e` tag structure
+- Thread context and navigation
+- Reply functionality with proper parent references
+
+#### NIP-07: Reactions
+- Like (+) and dislike (-) reactions
+- Custom emoji reactions
+- Remove reactions (delete kind 7 events)
+- Real-time reaction counts
+- **Requires login** to create or remove reactions
+
+#### NIP-36: Sensitive Content / Content Warning
+- Content warning tags for sensitive posts
+- Blur sensitive content by default
+- Optional reason for content warning
+- Click to reveal sensitive content
+
+#### NIP-41: Editable Short Notes
+- Edit your own posts (kind 1010)
+- Edit history tracking
+- View all previous versions
+- **Edit proposals** from other users
+- Accept edit proposals as the author
+- Message to author when proposing edits
+- **Requires login** for all edit operations
+
+### Additional Features
+
+#### Anonymous Posting
+- Post without logging in
+- Each anonymous post uses a new keypair
+- Perfect for privacy-focused users
+- Replying anonymously is supported
+
+#### File Uploads
+- Upload images, videos, and audio files
+- Blossom (NIP-B7) integration
+- NIP-92 imeta tags for file metadata
+- Progress tracking for uploads
+- **Requires login** for file uploads
+
+#### Relay Publishing Progress
+- Real-time relay response tracking
+- See which relays accepted your post
+- Upload server response monitoring
+- Detailed error messages
+- Progress dialog with status indicators
+
+#### User Interface
+- Modern, beautiful gradient design
+- Responsive layout for all devices
+- Dark mode support
+- Smooth animations and transitions
+- Skeleton loading states
+- Empty state handling
+
+## Usage
+
+### Creating Posts
+
+1. **Logged In**: Full features including file uploads and edit capabilities
+2. **Anonymous**: Post and reply without an account (new keypair per post)
+
+### Reactions
+
+Three types of reactions are available (login required):
+
+- **Like (+)**: Thumbs up button
+- **Dislike (-)**: Thumbs down button  
+- **Custom**: Enter any emoji or text as a reaction
+
+Click the same reaction again to remove it.
+
+### Editing Posts
+
+**As the Author** (login required):
+1. Click "Edit" button on your post
+2. Modify the content
+3. Click "Publish Edit"
+4. View edit history with the "History" button
+
+**As Another User** (login required):
+1. Click "Propose Edit" button on someone else's post
+2. Modify the content
+3. Add an optional message to the author
+4. Click "Submit Proposal"
+
+**Accepting Proposals** (login required, author only):
+1. Click "Proposals" button on your post
+2. Review suggested changes
+3. Click "Accept Proposal" to apply changes
+
+### Content Warnings
+
+When creating a post:
+1. Toggle "Content Warning" switch
+2. Optionally add a reason
+3. Content will be blurred until clicked
+
+### File Uploads
+
+**Login Required**
+
+1. Click "Add Files" button
+2. Select images, videos, or audio
+3. Files appear as attachments
+4. Monitor upload progress in the dialog
+5. Files are embedded in your post
+
+## NIP-10 Thread Structure
+
+This client properly implements NIP-10 marked tags:
+
+```json
+{
+  "kind": 1,
+  "tags": [
+    ["e", "<root-id>", "<relay>", "root"],
+    ["e", "<reply-id>", "<relay>", "reply", "<author-pubkey>"],
+    ["p", "<author-pubkey>", "<relay>"]
+  ]
+}
+```
+
+- **Root marker**: References the thread root
+- **Reply marker**: References the direct parent
+- **P tags**: Notify mentioned users
+
+## Technical Stack
+
+- React 18 with TypeScript
+- TailwindCSS for styling
+- Nostrify for Nostr protocol
+- TanStack Query for data management
+- shadcn/ui components
+- Blossom for file storage
+- nostr-tools for keypair generation
+
+## NIP-41 Specification
+
+This client implements NIP-41 for collaborative editing:
+
+- **kind:1010**: Edit events reference original kind:1
+- **Edit history**: All edits are preserved
+- **Author edits**: Same pubkey as original
+- **Edit proposals**: Different pubkey with `p` and `summary` tags
+- **Acceptance**: Author signs new kind:1010 with proposal content
+
+See `NIP.md` for the complete specification.
+
+## Development
+
+```bash
+# Install dependencies
+npm install
+
+# Start dev server
+npm run dev
+
+# Build for production
+npm run build
+
+# Run tests
+npm test
+```
+
+## License
+
+Public domain (CC0)
+
+## Credits
+
+Vibed with [Shakespeare](https://shakespeare.diy)

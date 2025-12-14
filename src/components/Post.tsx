@@ -1,0 +1,382 @@
+import { useState } from "react";
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Edit, MessageSquare, History, AlertTriangle, Send, CheckCircle } from "lucide-react";
+import { useAuthor } from "@/hooks/useAuthor";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { useEditProposals, useCreateEdit, useAcceptEditProposal } from "@/hooks/useEditProposals";
+import { useReplies } from "@/hooks/usePosts";
+import { ReactionButtons } from "@/components/ReactionButtons";
+import { NoteContent } from "@/components/NoteContent";
+import { genUserName } from "@/lib/genUserName";
+import { useToast } from "@/hooks/useToast";
+import type { NostrEvent } from "@nostrify/nostrify";
+
+interface PostProps {
+  event: NostrEvent;
+  showReplies?: boolean;
+  onReply?: () => void;
+}
+
+interface ProposalItemProps {
+  proposal: NostrEvent;
+  summary?: string;
+  onAccept: (content: string) => void;
+}
+
+function ProposalItem({ proposal, summary, onAccept }: ProposalItemProps) {
+  const proposalAuthor = useAuthor(proposal.pubkey);
+  const proposalMetadata = proposalAuthor.data?.metadata;
+  const proposalName = proposalMetadata?.display_name || proposalMetadata?.name || genUserName(proposal.pubkey);
+
+  const formatDate = (timestamp: number) => {
+    return new Date(timestamp * 1000).toLocaleString();
+  };
+
+  return (
+    <div className="p-4 border rounded-lg space-y-3">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Avatar className="h-6 w-6">
+            <AvatarImage src={proposalMetadata?.picture} />
+            <AvatarFallback>{proposalName[0]?.toUpperCase()}</AvatarFallback>
+          </Avatar>
+          <span className="text-sm font-medium">{proposalName}</span>
+        </div>
+        <span className="text-xs text-muted-foreground">
+          {formatDate(proposal.created_at)}
+        </span>
+      </div>
+
+      {summary && (
+        <p className="text-sm text-muted-foreground italic">
+          "{summary}"
+        </p>
+      )}
+
+      <div className="p-3 bg-muted rounded-lg">
+        <p className="text-sm whitespace-pre-wrap break-words">
+          {proposal.content}
+        </p>
+      </div>
+
+      <Button
+        size="sm"
+        onClick={() => onAccept(proposal.content)}
+      >
+        <CheckCircle className="h-4 w-4 mr-2" />
+        Accept Proposal
+      </Button>
+    </div>
+  );
+}
+
+export function Post({ event, showReplies = false, onReply }: PostProps) {
+  const { user } = useCurrentUser();
+  const author = useAuthor(event.pubkey);
+  const { data: edits } = useEditProposals(event.id, event.pubkey);
+  const { data: replies } = useReplies(event.id);
+  const { mutateAsync: createEdit } = useCreateEdit();
+  const { mutateAsync: acceptProposal } = useAcceptEditProposal();
+  const { toast } = useToast();
+
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showHistoryDialog, setShowHistoryDialog] = useState(false);
+  const [showProposalsDialog, setShowProposalsDialog] = useState(false);
+  const [editContent, setEditContent] = useState('');
+  const [proposalSummary, setProposalSummary] = useState('');
+
+  const metadata = author.data?.metadata;
+  const displayName = metadata?.display_name || metadata?.name || genUserName(event.pubkey);
+  const avatar = metadata?.picture;
+
+  const isAuthor = user?.pubkey === event.pubkey;
+  const hasContentWarning = event.tags.some(([name]) => name === 'content-warning');
+  const warningReason = event.tags.find(([name]) => name === 'content-warning')?.[1] || 'Sensitive Content';
+
+  // Determine the content to display (latest edit or original)
+  const displayContent = edits?.latestEdit?.content || event.content;
+  const hasEdits = (edits?.authorEdits.length || 0) > 0;
+  const hasProposals = (edits?.proposals.length || 0) > 0;
+
+  const [showContent, setShowContent] = useState(!hasContentWarning);
+
+  const handleEdit = async () => {
+    if (!editContent.trim()) return;
+
+    try {
+      await createEdit({
+        eventId: event.id,
+        eventAuthor: event.pubkey,
+        newContent: editContent,
+        summary: isAuthor ? undefined : proposalSummary,
+      });
+
+      toast({
+        title: "Success",
+        description: isAuthor ? "Edit published" : "Edit proposal submitted",
+      });
+
+      setEditContent('');
+      setProposalSummary('');
+      setShowEditDialog(false);
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to submit edit",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleAcceptProposal = async (proposalContent: string) => {
+    try {
+      await acceptProposal({
+        eventId: event.id,
+        proposalContent,
+      });
+
+      toast({
+        title: "Success",
+        description: "Edit proposal accepted",
+      });
+
+      setShowProposalsDialog(false);
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to accept proposal",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const formatDate = (timestamp: number) => {
+    return new Date(timestamp * 1000).toLocaleString();
+  };
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <div className="flex items-start gap-3">
+          <Avatar>
+            <AvatarImage src={avatar} alt={displayName} />
+            <AvatarFallback>{displayName[0]?.toUpperCase()}</AvatarFallback>
+          </Avatar>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold truncate">{displayName}</span>
+              <span className="text-xs text-muted-foreground truncate">
+                {formatDate(event.created_at)}
+              </span>
+              {hasEdits && (
+                <Badge variant="outline" className="text-xs">
+                  Edited
+                </Badge>
+              )}
+              {hasProposals && isAuthor && (
+                <Badge variant="secondary" className="text-xs">
+                  {hasProposals} proposal{hasProposals > 1 ? 's' : ''}
+                </Badge>
+              )}
+            </div>
+          </div>
+        </div>
+      </CardHeader>
+
+      <CardContent className="pb-3 space-y-3">
+        {hasContentWarning && !showContent && (
+          <div className="p-4 border rounded-lg bg-muted/50 space-y-3">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <AlertTriangle className="h-5 w-5" />
+              <span className="font-medium">Content Warning: {warningReason}</span>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowContent(true)}
+            >
+              Show Content
+            </Button>
+          </div>
+        )}
+
+        {showContent && (
+          <div className="whitespace-pre-wrap break-words">
+            <NoteContent event={{ ...event, content: displayContent }} className="text-sm" />
+          </div>
+        )}
+      </CardContent>
+
+      <CardFooter className="flex-col gap-3 items-stretch">
+        <ReactionButtons event={event} />
+
+        <div className="flex gap-2 flex-wrap">
+          {onReply && (
+            <Button variant="outline" size="sm" onClick={onReply}>
+              <MessageSquare className="h-4 w-4 mr-2" />
+              Reply
+              {showReplies && replies && replies.length > 0 && (
+                <Badge variant="secondary" className="ml-2">
+                  {replies.length}
+                </Badge>
+              )}
+            </Button>
+          )}
+
+          {user && (
+            <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+              <DialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditContent(displayContent)}
+                >
+                  <Edit className="h-4 w-4 mr-2" />
+                  {isAuthor ? 'Edit' : 'Propose Edit'}
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>
+                    {isAuthor ? 'Edit Post' : 'Propose Edit'}
+                  </DialogTitle>
+                  <DialogDescription>
+                    {isAuthor
+                      ? 'Make changes to your post. The edit history will be preserved.'
+                      : 'Suggest an edit to this post. The author will be notified.'}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Content</Label>
+                    <Textarea
+                      value={editContent}
+                      onChange={(e) => setEditContent(e.target.value)}
+                      className="min-h-32"
+                      placeholder="Edit the content..."
+                    />
+                  </div>
+
+                  {!isAuthor && (
+                    <div className="space-y-2">
+                      <Label>Message to Author (optional)</Label>
+                      <Input
+                        value={proposalSummary}
+                        onChange={(e) => setProposalSummary(e.target.value)}
+                        placeholder="Explain your proposed changes..."
+                      />
+                    </div>
+                  )}
+
+                  <Button onClick={handleEdit} disabled={!editContent.trim()}>
+                    <Send className="h-4 w-4 mr-2" />
+                    {isAuthor ? 'Publish Edit' : 'Submit Proposal'}
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          )}
+
+          {hasEdits && (
+            <Dialog open={showHistoryDialog} onOpenChange={setShowHistoryDialog}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <History className="h-4 w-4 mr-2" />
+                  History
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>Edit History</DialogTitle>
+                  <DialogDescription>
+                    View all changes made to this post
+                  </DialogDescription>
+                </DialogHeader>
+                <ScrollArea className="max-h-96">
+                  <div className="space-y-4 pr-4">
+                    {edits?.authorEdits.map((edit, index) => (
+                      <div key={edit.id} className="p-4 border rounded-lg space-y-2">
+                        <div className="flex items-center justify-between">
+                          <Badge variant={index === 0 ? "default" : "outline"}>
+                            {index === 0 ? 'Current' : `Version ${edits.authorEdits.length - index}`}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {formatDate(edit.created_at)}
+                          </span>
+                        </div>
+                        <p className="text-sm whitespace-pre-wrap break-words">
+                          {edit.content}
+                        </p>
+                      </div>
+                    ))}
+                    <div className="p-4 border rounded-lg space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Badge variant="outline">Original</Badge>
+                        <span className="text-xs text-muted-foreground">
+                          {formatDate(event.created_at)}
+                        </span>
+                      </div>
+                      <p className="text-sm whitespace-pre-wrap break-words">
+                        {event.content}
+                      </p>
+                    </div>
+                  </div>
+                </ScrollArea>
+              </DialogContent>
+            </Dialog>
+          )}
+
+          {hasProposals && isAuthor && (
+            <Dialog open={showProposalsDialog} onOpenChange={setShowProposalsDialog}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <Edit className="h-4 w-4 mr-2" />
+                  Proposals ({hasProposals})
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>Edit Proposals</DialogTitle>
+                  <DialogDescription>
+                    Review and accept edit suggestions from other users
+                  </DialogDescription>
+                </DialogHeader>
+                <ScrollArea className="max-h-96">
+                  <div className="space-y-4 pr-4">
+                    {edits?.proposals.map((proposal) => {
+                      const summary = proposal.tags.find(([name]) => name === 'summary')?.[1];
+
+                      return (
+                        <ProposalItem
+                          key={proposal.id}
+                          proposal={proposal}
+                          summary={summary}
+                          onAccept={handleAcceptProposal}
+                        />
+                      );
+                    })}
+                  </div>
+                </ScrollArea>
+              </DialogContent>
+            </Dialog>
+          )}
+        </div>
+      </CardFooter>
+    </Card>
+  );
+}
