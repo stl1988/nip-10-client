@@ -125,9 +125,8 @@ When creating a post:
 5. Files are embedded in your post
 
 **Recommended Blossom Servers**:
-- `cdn.satellite.earth` (default, CORS-enabled)
-- `nostr.download` (CORS-enabled)
-- `blossom.primal.net` (may have CORS restrictions)
+- `blossom.primal.net` (default, tested and working)
+- `nostr.download` (alternative option)
 
 ## NIP-10 Thread Structure
 
