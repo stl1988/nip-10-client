@@ -25,7 +25,7 @@ interface CreatePostFormProps {
 export function CreatePostForm({ replyTo, onSuccess }: CreatePostFormProps) {
   const { user } = useCurrentUser();
   const { mutateAsync: publishAnonymously } = useAnonymousPost();
-  const { progress, publishEvent, uploadFile, resetProgress } = usePublishWithProgress();
+  const { progress, publishEvent, uploadFiles, resetProgress } = usePublishWithProgress();
   const { toast } = useToast();
 
   const [content, setContent] = useState('');
@@ -61,8 +61,8 @@ export function CreatePostForm({ replyTo, onSuccess }: CreatePostFormProps) {
       const tags: string[][] = [];
 
       // Upload files if any
-      if (selectedFiles.length > 0) {
-        const uploadResults = await uploadFile(selectedFiles, uploadServers);
+      if (selectedFiles.length > 0 && user) {
+        const uploadResults = await uploadFiles(selectedFiles, uploadServers);
 
         // Add successful uploads to content and tags
         for (const result of uploadResults) {

@@ -162,42 +162,58 @@ export function usePublishWithProgress() {
     }
   };
 
-  const uploadFile = async (file: File, servers: string[]) => {
+  const uploadFiles = async (files: File[], servers: string[]) => {
     if (!user) {
       throw new Error('Must be logged in to upload files');
     }
 
+    if (files.length === 0) {
+      return [];
+    }
+
     setProgress(prev => ({ ...prev, isUploading: true, currentStep: 'Preparing uploads...' }));
 
-    // Initialize upload progress
-    setProgress(prev => ({
-      ...prev,
-      uploads: servers.map(server => ({
-        server,
-        status: 'pending' as const,
-        progress: 0,
-        timestamp: Date.now(),
-        fileSize: file.size,
-        uploadedSize: 0,
-      })),
-    }));
+    const allResults: { file: string; server: string; url?: string; tags?: string[][]; error?: string }[] = [];
 
-    const results: { server: string; url?: string; tags?: string[][]; error?: string }[] = [];
+    // Upload each file
+    for (const file of files) {
+      // Initialize upload progress for this file
+      setProgress(prev => ({
+        ...prev,
+        uploads: [
+          ...prev.uploads,
+          {
+            server: `${file.name}`,
+            status: 'pending' as const,
+            progress: 0,
+            timestamp: Date.now(),
+            fileSize: file.size,
+            uploadedSize: 0,
+          },
+        ],
+      }));
 
-    for (const server of servers) {
+      let progressInterval: NodeJS.Timeout | undefined;
+
       try {
-        updateUploadProgress(server, {
+        updateUploadProgress(file.name, {
           status: 'pending',
           progress: 0,
           message: 'Preparing upload...',
         });
 
+        updateUploadProgress(file.name, {
+          status: 'uploading',
+          progress: 5,
+          message: 'Starting upload...',
+        });
+
         // Simulate progress updates
-        const progressInterval = setInterval(() => {
+        progressInterval = setInterval(() => {
           setProgress(prev => ({
             ...prev,
             uploads: prev.uploads.map(u => {
-              if (u.server === server && u.status === 'uploading' && u.progress < 90) {
+              if (u.server === file.name && u.status === 'uploading' && u.progress < 90) {
                 const newProgress = Math.min(u.progress + 10, 90);
                 return {
                   ...u,
@@ -211,26 +227,22 @@ export function usePublishWithProgress() {
           }));
         }, 300);
 
-        updateUploadProgress(server, {
-          status: 'uploading',
-          progress: 5,
-          message: 'Starting upload...',
-        });
-
         // Use Blossom uploader from Nostrify
         const uploader = new BlossomUploader({
-          servers: [server],
+          servers: servers,
           signer: user.signer,
         });
 
         const tags = await uploader.upload(file);
 
-        clearInterval(progressInterval);
+        if (progressInterval) {
+          clearInterval(progressInterval);
+        }
 
         // Extract URL from tags
         const url = tags.find(([name]) => name === 'url')?.[1];
 
-        updateUploadProgress(server, {
+        updateUploadProgress(file.name, {
           status: 'success',
           progress: 100,
           url,
@@ -238,12 +250,17 @@ export function usePublishWithProgress() {
           message: 'Upload successful',
         });
 
-        results.push({
-          server,
+        allResults.push({
+          file: file.name,
+          server: servers[0],
           url,
           tags,
         });
       } catch (error) {
+        if (progressInterval) {
+          clearInterval(progressInterval);
+        }
+
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
 
         // Check if it's a CORS error and provide helpful message
@@ -252,13 +269,14 @@ export function usePublishWithProgress() {
           ? 'CORS error: Server may not support browser uploads. Try a different server.'
           : errorMessage;
 
-        updateUploadProgress(server, {
+        updateUploadProgress(file.name, {
           status: 'error',
           message: friendlyMessage,
         });
 
-        results.push({
-          server,
+        allResults.push({
+          file: file.name,
+          server: servers[0],
           error: friendlyMessage,
         });
       }
@@ -271,7 +289,7 @@ export function usePublishWithProgress() {
       setProgress(prev => ({ ...prev, currentStep: undefined }));
     }, 1000);
 
-    return results;
+    return allResults;
   };
 
   const formatFileSize = (bytes: number) => {
@@ -283,7 +301,7 @@ export function usePublishWithProgress() {
   return {
     progress,
     publishEvent,
-    uploadFile,
+    uploadFiles,
     resetProgress,
   };
 }
