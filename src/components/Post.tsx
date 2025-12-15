@@ -60,27 +60,6 @@ function ProposalItem({ proposal, summary, onAccept }: ProposalItemProps) {
     return new Date(timestamp * 1000).toLocaleString();
   };
 
-  const handleDelete = async () => {
-    try {
-      await deletePost({
-        eventId: event.id,
-        eventKind: event.kind,
-        reason: 'Post deleted by author',
-      });
-
-      toast({
-        title: "Post Deleted",
-        description: "Your post has been deleted. It may take a moment to disappear from all relays.",
-      });
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to delete post",
-        variant: "destructive",
-      });
-    }
-  };
-
   return (
     <div className="p-4 border rounded-lg space-y-3">
       <div className="flex items-center justify-between">
@@ -174,6 +153,27 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
       toast({
         title: "Error",
         description: error instanceof Error ? error.message : "Failed to submit edit",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDelete = async () => {
+    try {
+      await deletePost({
+        eventId: event.id,
+        eventKind: event.kind,
+        reason: 'Post deleted by author',
+      });
+
+      toast({
+        title: "Post Deleted",
+        description: "Your post has been deleted. It may take a moment to disappear from all relays.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to delete post",
         variant: "destructive",
       });
     }
