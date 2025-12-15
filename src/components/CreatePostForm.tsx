@@ -32,7 +32,7 @@ export function CreatePostForm({ replyTo, onSuccess }: CreatePostFormProps) {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [contentWarning, setContentWarning] = useState(false);
   const [warningReason, setWarningReason] = useState('');
-  const [uploadServers, setUploadServers] = useState<string[]>(['https://blossom.primal.net/upload']);
+  const [uploadServers, setUploadServers] = useState<string[]>(['https://cdn.satellite.earth']);
   const [showProgress, setShowProgress] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -227,11 +227,16 @@ export function CreatePostForm({ replyTo, onSuccess }: CreatePostFormProps) {
           {user && (
             <div className="space-y-2">
               <Label>Upload Server (Blossom)</Label>
-              <Input
-                placeholder="https://blossom.server.com/upload"
-                value={uploadServers[0] || ''}
-                onChange={(e) => setUploadServers([e.target.value])}
-              />
+              <div className="space-y-1">
+                <Input
+                  placeholder="https://cdn.satellite.earth"
+                  value={uploadServers[0] || ''}
+                  onChange={(e) => setUploadServers([e.target.value])}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Recommended servers: cdn.satellite.earth, nostr.download, blossom.primal.net
+                </p>
+              </div>
             </div>
           )}
 

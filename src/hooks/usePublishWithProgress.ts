@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNostr } from "@nostrify/react";
+import { BlossomUploader } from '@nostrify/nostrify/uploaders';
 import { useCurrentUser } from "./useCurrentUser";
 import { useAppContext } from "./useAppContext";
 import type { NostrEvent } from "@nostrify/nostrify";
@@ -188,21 +189,27 @@ export function usePublishWithProgress() {
         updateUploadProgress(server, {
           status: 'pending',
           progress: 0,
-          message: 'Preparing authentication...',
+          message: 'Preparing upload...',
         });
 
-        // Create NIP-98 auth header
-        const authEvent = await user.signer.signEvent({
-          kind: 27235,
-          content: '',
-          tags: [
-            ['u', server],
-            ['method', 'POST'],
-          ],
-          created_at: Math.floor(Date.now() / 1000),
-        });
-
-        const authHeader = `Nostr ${btoa(JSON.stringify(authEvent))}`;
+        // Simulate progress updates
+        const progressInterval = setInterval(() => {
+          setProgress(prev => ({
+            ...prev,
+            uploads: prev.uploads.map(u => {
+              if (u.server === server && u.status === 'uploading' && u.progress < 90) {
+                const newProgress = Math.min(u.progress + 10, 90);
+                return {
+                  ...u,
+                  progress: newProgress,
+                  uploadedSize: Math.round((file.size * newProgress) / 100),
+                  message: `Uploading... ${formatFileSize(Math.round((file.size * newProgress) / 100))} / ${formatFileSize(file.size)}`,
+                };
+              }
+              return u;
+            }),
+          }));
+        }, 300);
 
         updateUploadProgress(server, {
           status: 'uploading',
@@ -210,86 +217,49 @@ export function usePublishWithProgress() {
           message: 'Starting upload...',
         });
 
-        const formData = new FormData();
-        formData.append('file', file);
-
-        // Use XMLHttpRequest for progress tracking
-        const uploadPromise = new Promise<Response>((resolve, reject) => {
-          const xhr = new XMLHttpRequest();
-
-          xhr.upload.addEventListener('progress', (e) => {
-            if (e.lengthComputable) {
-              const percentComplete = Math.round((e.loaded / e.total) * 90); // Reserve 10% for processing
-              updateUploadProgress(server, {
-                progress: percentComplete,
-                uploadedSize: e.loaded,
-                message: `Uploading... ${Math.round(e.loaded / 1024)}KB / ${Math.round(e.total / 1024)}KB`,
-              });
-            }
-          });
-
-          xhr.addEventListener('load', () => {
-            if (xhr.status >= 200 && xhr.status < 300) {
-              resolve(new Response(xhr.responseText, {
-                status: xhr.status,
-                statusText: xhr.statusText,
-              }));
-            } else {
-              reject(new Error(`Upload failed: ${xhr.statusText}`));
-            }
-          });
-
-          xhr.addEventListener('error', () => {
-            reject(new Error('Upload failed: Network error'));
-          });
-
-          xhr.addEventListener('abort', () => {
-            reject(new Error('Upload cancelled'));
-          });
-
-          xhr.open('POST', server);
-          xhr.setRequestHeader('Authorization', authHeader);
-          xhr.send(formData);
+        // Use Blossom uploader from Nostrify
+        const uploader = new BlossomUploader({
+          servers: [server],
+          signer: user.signer,
         });
 
-        const response = await uploadPromise;
+        const tags = await uploader.upload(file);
 
-        if (!response.ok) {
-          throw new Error(`Upload failed: ${response.statusText}`);
-        }
+        clearInterval(progressInterval);
 
-        updateUploadProgress(server, {
-          status: 'processing',
-          progress: 95,
-          message: 'Processing file...',
-        });
-
-        const data = await response.json();
-        const url = data.nip94_event?.tags?.find(([name]: string[]) => name === 'url')?.[1];
+        // Extract URL from tags
+        const url = tags.find(([name]) => name === 'url')?.[1];
 
         updateUploadProgress(server, {
           status: 'success',
           progress: 100,
           url,
-          message: data.message || 'Upload successful',
+          uploadedSize: file.size,
+          message: 'Upload successful',
         });
 
         results.push({
           server,
           url,
-          tags: data.nip94_event?.tags,
+          tags,
         });
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
 
+        // Check if it's a CORS error and provide helpful message
+        const isCorsError = errorMessage.includes('CORS') || errorMessage.includes('Access-Control');
+        const friendlyMessage = isCorsError
+          ? 'CORS error: Server may not support browser uploads. Try a different server.'
+          : errorMessage;
+
         updateUploadProgress(server, {
           status: 'error',
-          message: errorMessage,
+          message: friendlyMessage,
         });
 
         results.push({
           server,
-          error: errorMessage,
+          error: friendlyMessage,
         });
       }
     }
@@ -302,6 +272,12 @@ export function usePublishWithProgress() {
     }, 1000);
 
     return results;
+  };
+
+  const formatFileSize = (bytes: number) => {
+    if (bytes < 1024) return `${bytes}B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
   };
 
   return {

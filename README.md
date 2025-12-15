@@ -124,6 +124,11 @@ When creating a post:
 4. Monitor upload progress in the dialog
 5. Files are embedded in your post
 
+**Recommended Blossom Servers**:
+- `cdn.satellite.earth` (default, CORS-enabled)
+- `nostr.download` (CORS-enabled)
+- `blossom.primal.net` (may have CORS restrictions)
+
 ## NIP-10 Thread Structure
 
 This client properly implements NIP-10 marked tags:

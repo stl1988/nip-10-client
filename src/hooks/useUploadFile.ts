@@ -14,7 +14,7 @@ export function useUploadFile() {
 
       const uploader = new BlossomUploader({
         servers: [
-          'https://blossom.primal.net/',
+          'https://cdn.satellite.earth',
         ],
         signer: user.signer,
       });
