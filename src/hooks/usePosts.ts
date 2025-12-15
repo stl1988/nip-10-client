@@ -7,22 +7,22 @@ import type { NostrEvent } from "@nostrify/nostrify";
  */
 export function getThreadInfo(event: NostrEvent) {
   const eTags = event.tags.filter(([name]) => name === 'e');
-  
+
   let rootId: string | null = null;
   let replyId: string | null = null;
-  
+
   // Check for marked tags (preferred)
   const rootTag = eTags.find(([_, __, ___, marker]) => marker === 'root');
   const replyTag = eTags.find(([_, __, ___, marker]) => marker === 'reply');
-  
+
   if (rootTag) {
     rootId = rootTag[1];
   }
-  
+
   if (replyTag) {
     replyId = replyTag[1];
   }
-  
+
   // Fallback to positional tags if no marked tags
   if (!rootId && !replyId && eTags.length > 0) {
     if (eTags.length === 1) {
@@ -34,7 +34,7 @@ export function getThreadInfo(event: NostrEvent) {
       replyId = eTags[eTags.length - 1][1];
     }
   }
-  
+
   return {
     rootId,
     replyId,
@@ -46,16 +46,21 @@ export function getThreadInfo(event: NostrEvent) {
 /**
  * Hook to fetch recent posts (kind:1)
  */
-export function usePosts(limit: number = 50) {
+export function usePosts(limit: number = 50, authors?: string[]) {
   const { nostr } = useNostr();
 
   return useQuery({
-    queryKey: ['posts', limit],
+    queryKey: ['posts', limit, authors],
     queryFn: async (c) => {
       const signal = AbortSignal.any([c.signal, AbortSignal.timeout(5000)]);
-      
+
+      const filter: Record<string, unknown> = { kinds: [1], limit };
+      if (authors && authors.length > 0) {
+        filter.authors = authors;
+      }
+
       const events = await nostr.query(
-        [{ kinds: [1], limit }],
+        [filter],
         { signal }
       );
 
@@ -75,9 +80,9 @@ export function usePost(eventId: string | undefined) {
     queryKey: ['post', eventId],
     queryFn: async (c) => {
       if (!eventId) return null;
-      
+
       const signal = AbortSignal.any([c.signal, AbortSignal.timeout(3000)]);
-      
+
       const events = await nostr.query(
         [{ kinds: [1], ids: [eventId] }],
         { signal }
@@ -100,7 +105,7 @@ export function useReplies(eventId: string) {
     queryKey: ['replies', eventId],
     queryFn: async (c) => {
       const signal = AbortSignal.any([c.signal, AbortSignal.timeout(3000)]);
-      
+
       const events = await nostr.query(
         [{ kinds: [1], '#e': [eventId], limit: 200 }],
         { signal }
@@ -128,7 +133,7 @@ export function useThread(eventId: string) {
     queryKey: ['thread', eventId],
     queryFn: async (c) => {
       const signal = AbortSignal.any([c.signal, AbortSignal.timeout(5000)]);
-      
+
       // First, get the event itself
       const [event] = await nostr.query(
         [{ kinds: [1], ids: [eventId] }],
@@ -138,7 +143,7 @@ export function useThread(eventId: string) {
       if (!event) return null;
 
       const { rootId } = getThreadInfo(event);
-      
+
       // If this is a reply, fetch the root
       let rootEvent = event;
       if (rootId) {
@@ -161,6 +166,31 @@ export function useThread(eventId: string) {
         currentEvent: event,
       };
     },
+    staleTime: 30000,
+  });
+}
+
+/**
+ * Hook to fetch posts by a specific author
+ */
+export function useUserPosts(pubkey: string | undefined, limit: number = 50) {
+  const { nostr } = useNostr();
+
+  return useQuery({
+    queryKey: ['user-posts', pubkey, limit],
+    queryFn: async (c) => {
+      if (!pubkey) return [];
+
+      const signal = AbortSignal.any([c.signal, AbortSignal.timeout(5000)]);
+
+      const events = await nostr.query(
+        [{ kinds: [1], authors: [pubkey], limit }],
+        { signal }
+      );
+
+      return events.sort((a, b) => b.created_at - a.created_at);
+    },
+    enabled: !!pubkey,
     staleTime: 30000,
   });
 }

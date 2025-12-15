@@ -3,20 +3,41 @@ import { useSeoMeta } from '@unhead/react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RefreshCw } from 'lucide-react';
 import { LoginArea } from '@/components/auth/LoginArea';
 import { CreatePostForm } from '@/components/CreatePostForm';
 import { Post } from '@/components/Post';
 import { usePosts } from '@/hooks/usePosts';
+import { useCurrentUserFollows } from '@/hooks/useFollows';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
 
 const Index = () => {
   useSeoMeta({
     title: 'NIP-10 Client - Nostr Text Notes and Threads',
-    description: 'A comprehensive Nostr client implementing NIP-10 (threads), NIP-07 (reactions), NIP-36 (content warnings), and NIP-41 (editable notes)',
+    description: 'A comprehensive Nostr client implementing NIP-10 (threads), NIP-25 (reactions), NIP-36 (content warnings), and NIP-41 (editable notes)',
   });
 
-  const { data: posts, isLoading, refetch, isRefetching } = usePosts(50);
+  const { user } = useCurrentUser();
+  const { data: follows } = useCurrentUserFollows();
+  const [activeTab, setActiveTab] = useState<'global' | 'following'>('global');
+
+  // Global feed
+  const { data: globalPosts, isLoading: globalLoading, refetch: refetchGlobal, isRefetching: globalRefetching } = usePosts(50);
+
+  // Following feed (only fetch if user is logged in and has follows)
+  const shouldFetchFollowing = user && follows && follows.length > 0;
+  const { data: followingPosts, isLoading: followingLoading, refetch: refetchFollowing, isRefetching: followingRefetching } = usePosts(
+    50,
+    shouldFetchFollowing ? follows : undefined
+  );
+
   const [showReplyForm, setShowReplyForm] = useState<string | null>(null);
+
+  const posts = activeTab === 'global' ? globalPosts : followingPosts;
+  const isLoading = activeTab === 'global' ? globalLoading : followingLoading;
+  const isRefetching = activeTab === 'global' ? globalRefetching : followingRefetching;
+  const refetch = activeTab === 'global' ? refetchGlobal : refetchFollowing;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
@@ -63,7 +84,7 @@ const Index = () => {
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="text-purple-600 dark:text-purple-400">•</span>
-                      <span><strong>NIP-07:</strong> Reactions with +/- and custom emojis</span>
+                      <span><strong>NIP-25:</strong> Reactions with +/- and custom emojis (kind 7)</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="text-purple-600 dark:text-purple-400">•</span>
@@ -96,9 +117,49 @@ const Index = () => {
 
           {/* Posts Feed */}
           <div className="space-y-4">
-            <h2 className="text-xl font-semibold">Recent Posts</h2>
+            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'global' | 'following')}>
+              <div className="flex items-center justify-between">
+                <TabsList>
+                  <TabsTrigger value="global">Global</TabsTrigger>
+                  <TabsTrigger value="following" disabled={!user || !follows || follows.length === 0}>
+                    Following {follows && follows.length > 0 && `(${follows.length})`}
+                  </TabsTrigger>
+                </TabsList>
+              </div>
 
-            {isLoading ? (
+              <TabsContent value="global" className="mt-6 space-y-4">
+                {renderFeed()}
+              </TabsContent>
+
+              <TabsContent value="following" className="mt-6 space-y-4">
+                {renderFeed()}
+              </TabsContent>
+            </Tabs>
+          </div>
+
+          {/* Footer */}
+          <div className="text-center text-sm text-muted-foreground pt-8 border-t">
+            <p>
+              Vibed with{' '}
+              <a
+                href="https://shakespeare.diy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-purple-600 dark:text-purple-400 hover:underline"
+              >
+                Shakespeare
+              </a>
+            </p>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+
+  function renderFeed() {
+    return (
+      <>
+        {isLoading ? (
               // Loading skeletons
               <div className="space-y-4">
                 {[1, 2, 3].map((i) => (
@@ -162,26 +223,9 @@ const Index = () => {
                 </CardContent>
               </Card>
             )}
-          </div>
-
-          {/* Footer */}
-          <div className="text-center text-sm text-muted-foreground pt-8 border-t">
-            <p>
-              Vibed with{' '}
-              <a
-                href="https://shakespeare.diy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-purple-600 dark:text-purple-400 hover:underline"
-              >
-                Shakespeare
-              </a>
-            </p>
-          </div>
-        </div>
-      </main>
-    </div>
-  );
-};
+          </>
+        );
+      }
+    };
 
 export default Index;

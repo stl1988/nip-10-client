@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -86,6 +87,7 @@ function ProposalItem({ proposal, summary, onAccept }: ProposalItemProps) {
 }
 
 export function Post({ event, showReplies = false, onReply }: PostProps) {
+  const navigate = useNavigate();
   const { user } = useCurrentUser();
   const author = useAuthor(event.pubkey);
   const { data: edits } = useEditProposals(event.id, event.pubkey);
@@ -173,14 +175,25 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
     <Card>
       <CardHeader className="pb-3">
         <div className="flex items-start gap-3">
-          <Avatar>
+          <Avatar
+            className="cursor-pointer hover:opacity-80 transition-opacity"
+            onClick={() => navigate(`/p/${event.pubkey}`)}
+          >
             <AvatarImage src={avatar} alt={displayName} />
             <AvatarFallback>{displayName[0]?.toUpperCase()}</AvatarFallback>
           </Avatar>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-semibold truncate">{displayName}</span>
-              <span className="text-xs text-muted-foreground truncate">
+              <span
+                className="font-semibold truncate cursor-pointer hover:underline"
+                onClick={() => navigate(`/p/${event.pubkey}`)}
+              >
+                {displayName}
+              </span>
+              <span
+                className="text-xs text-muted-foreground truncate cursor-pointer hover:underline"
+                onClick={() => navigate(`/thread/${event.id}`)}
+              >
                 {formatDate(event.created_at)}
               </span>
               {hasEdits && (

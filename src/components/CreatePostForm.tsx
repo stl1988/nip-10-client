@@ -63,19 +63,19 @@ export function CreatePostForm({ replyTo, onSuccess }: CreatePostFormProps) {
       // Upload files if any
       if (selectedFiles.length > 0) {
         const uploadResults = await uploadFile(selectedFiles, uploadServers);
-        
+
         // Add successful uploads to content and tags
         for (const result of uploadResults) {
           if (result.url) {
             finalContent += `\n${result.url}`;
-            
+
             // Add imeta tags for NIP-92
             if (result.tags) {
               const imetaValues = result.tags
                 .filter(([name]) => name !== 'url')
                 .map(([name, value]) => `${name} ${value}`)
                 .join(' ');
-              
+
               if (imetaValues) {
                 tags.push(['imeta', `url ${result.url}`, imetaValues]);
               }
@@ -131,7 +131,7 @@ export function CreatePostForm({ replyTo, onSuccess }: CreatePostFormProps) {
       setSelectedFiles([]);
       setContentWarning(false);
       setWarningReason('');
-      
+
       if (onSuccess) {
         onSuccess();
       }
@@ -254,7 +254,7 @@ export function CreatePostForm({ replyTo, onSuccess }: CreatePostFormProps) {
                 Add Files
               </Button>
             )}
-            
+
             <Button onClick={handleSubmit} className="ml-auto">
               <Send className="h-4 w-4 mr-2" />
               {user ? 'Publish' : 'Post Anonymously'}

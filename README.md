@@ -12,8 +12,8 @@ A comprehensive Nostr client implementing multiple NIPs for a rich social media 
 - Thread context and navigation
 - Reply functionality with proper parent references
 
-#### NIP-07: Reactions
-- Like (+) and dislike (-) reactions
+#### NIP-25: Reactions
+- Like (+) and dislike (-) reactions (kind 7)
 - Custom emoji reactions
 - Remove reactions (delete kind 7 events)
 - Real-time reaction counts
@@ -64,6 +64,13 @@ A comprehensive Nostr client implementing multiple NIPs for a rich social media 
 - Skeleton loading states
 - Empty state handling
 
+#### Navigation & Feeds
+- **Profile Pages**: Click on avatars/names to view user profiles
+- **Thread View**: Click on timestamps to view full conversation threads
+- **Global Feed**: See all posts from the network
+- **Following Feed**: See posts from users you follow (requires login and follows)
+- Feed switching between global and following views
+
 ## Usage
 
 ### Creating Posts
@@ -76,7 +83,7 @@ A comprehensive Nostr client implementing multiple NIPs for a rich social media 
 Three types of reactions are available (login required):
 
 - **Like (+)**: Thumbs up button
-- **Dislike (-)**: Thumbs down button  
+- **Dislike (-)**: Thumbs down button
 - **Custom**: Enter any emoji or text as a reaction
 
 Click the same reaction again to remove it.
