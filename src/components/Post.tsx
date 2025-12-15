@@ -12,15 +12,27 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Edit, MessageSquare, History, AlertTriangle, Send, CheckCircle } from "lucide-react";
+import { Edit, MessageSquare, History, AlertTriangle, Send, CheckCircle, Trash2 } from "lucide-react";
 import { useAuthor } from "@/hooks/useAuthor";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useEditProposals, useCreateEdit, useAcceptEditProposal } from "@/hooks/useEditProposals";
 import { useReplies } from "@/hooks/usePosts";
+import { useDeletePost } from "@/hooks/useDeletePost";
 import { ReactionButtons } from "@/components/ReactionButtons";
 import { NoteContent } from "@/components/NoteContent";
 import { genUserName } from "@/lib/genUserName";
@@ -46,6 +58,27 @@ function ProposalItem({ proposal, summary, onAccept }: ProposalItemProps) {
 
   const formatDate = (timestamp: number) => {
     return new Date(timestamp * 1000).toLocaleString();
+  };
+
+  const handleDelete = async () => {
+    try {
+      await deletePost({
+        eventId: event.id,
+        eventKind: event.kind,
+        reason: 'Post deleted by author',
+      });
+
+      toast({
+        title: "Post Deleted",
+        description: "Your post has been deleted. It may take a moment to disappear from all relays.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to delete post",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -94,6 +127,7 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
   const { data: replies } = useReplies(event.id);
   const { mutateAsync: createEdit } = useCreateEdit();
   const { mutateAsync: acceptProposal } = useAcceptEditProposal();
+  const { mutateAsync: deletePost } = useDeletePost();
   const { toast } = useToast();
 
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -387,6 +421,36 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
                 </ScrollArea>
               </DialogContent>
             </Dialog>
+          )}
+
+          {/* Delete Button - Only for author */}
+          {isAuthor && user && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete Post</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Are you sure you want to delete this post? This will broadcast a deletion request to all relays.
+                    Note that deletion is not guaranteed - some relays or clients may choose to keep the post.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={handleDelete}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Delete Post
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
         </div>
       </CardFooter>

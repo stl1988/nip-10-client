@@ -34,6 +34,13 @@ A comprehensive Nostr client implementing multiple NIPs for a rich social media 
 - Message to author when proposing edits
 - **Requires login** for all edit operations
 
+#### NIP-09: Event Deletion
+- Delete your own posts
+- Broadcasts deletion request to all relays
+- Confirmation dialog before deletion
+- **Requires login** and author ownership
+- Note: Deletion not guaranteed across all relays
+
 ### Additional Features
 
 #### Anonymous Posting
@@ -106,6 +113,16 @@ Click the same reaction again to remove it.
 1. Click "Proposals" button on your post
 2. Review suggested changes
 3. Click "Accept Proposal" to apply changes
+
+### Deleting Posts
+
+**Author Only** (login required):
+1. Click "Delete" button on your post
+2. Confirm deletion in the dialog
+3. A kind 5 deletion request is broadcast to all relays
+4. Post may take time to disappear from all relays
+
+**Important**: Deletion is not guaranteed. Some relays or clients may choose to ignore deletion requests.
 
 ### Content Warnings
 
