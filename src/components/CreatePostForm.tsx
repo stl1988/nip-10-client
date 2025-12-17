@@ -6,7 +6,14 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { ImagePlus, X, Send, User } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ImagePlus, X, Send, User, Copy, Check } from "lucide-react";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useAnonymousPost } from "@/hooks/useAnonymousPost";
 import { usePublishWithProgress } from "@/hooks/usePublishWithProgress";
@@ -34,6 +41,12 @@ export function CreatePostForm({ replyTo, onSuccess }: CreatePostFormProps) {
   const [warningReason, setWarningReason] = useState('');
   const [uploadServers, setUploadServers] = useState<string[]>(['https://blossom.primal.net']);
   const [showProgress, setShowProgress] = useState(false);
+  const [showKeypairDialog, setShowKeypairDialog] = useState(false);
+  const [generatedKeypair, setGeneratedKeypair] = useState<{
+    nsec: string;
+    npub: string;
+  } | null>(null);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -43,6 +56,20 @@ export function CreatePostForm({ replyTo, onSuccess }: CreatePostFormProps) {
 
   const removeFile = (index: number) => {
     setSelectedFiles(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const copyToClipboard = async (text: string, field: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 2000);
+    } catch (error) {
+      toast({
+        title: "Copy Failed",
+        description: "Could not copy to clipboard",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleSubmit = async () => {
@@ -113,18 +140,30 @@ export function CreatePostForm({ replyTo, onSuccess }: CreatePostFormProps) {
           content: finalContent.trim(),
           tags,
         });
+
+        toast({
+          title: "Success",
+          description: "Your post has been published",
+        });
       } else {
-        await publishAnonymously({
+        const result = await publishAnonymously({
           kind: 1,
           content: finalContent.trim(),
           tags,
         });
-      }
 
-      toast({
-        title: "Success",
-        description: user ? "Your post has been published" : "Your anonymous post has been published",
-      });
+        // Show the generated keypair
+        setGeneratedKeypair({
+          nsec: result.keypair.nsec,
+          npub: result.keypair.npub,
+        });
+        setShowKeypairDialog(true);
+
+        toast({
+          title: "Success",
+          description: "Your anonymous post has been published",
+        });
+      }
 
       // Reset form
       setContent('');
@@ -273,6 +312,87 @@ export function CreatePostForm({ replyTo, onSuccess }: CreatePostFormProps) {
         onOpenChange={setShowProgress}
         progress={progress}
       />
+
+      {/* Keypair Display Dialog */}
+      <Dialog open={showKeypairDialog} onOpenChange={setShowKeypairDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Anonymous Post Published!</DialogTitle>
+            <DialogDescription>
+              Your post was published with a new anonymous keypair. Save these keys if you want to manage this post later.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="p-4 bg-yellow-50 dark:bg-yellow-950/20 border border-yellow-200 dark:border-yellow-900 rounded-lg">
+              <p className="text-sm text-yellow-800 dark:text-yellow-200 font-medium">
+                ⚠️ Important: Save these keys now! They won't be shown again.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              {/* Private Key */}
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">Private Key (nsec)</Label>
+                <div className="flex gap-2">
+                  <Input
+                    value={generatedKeypair?.nsec || ''}
+                    readOnly
+                    className="font-mono text-xs"
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => copyToClipboard(generatedKeypair?.nsec || '', 'nsec')}
+                  >
+                    {copiedField === 'nsec' ? (
+                      <Check className="h-4 w-4" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Keep this private! Use it to sign in and manage this post.
+                </p>
+              </div>
+
+              {/* Public Key */}
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">Public Key (npub)</Label>
+                <div className="flex gap-2">
+                  <Input
+                    value={generatedKeypair?.npub || ''}
+                    readOnly
+                    className="font-mono text-xs"
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => copyToClipboard(generatedKeypair?.npub || '', 'npub')}
+                  >
+                    {copiedField === 'npub' ? (
+                      <Check className="h-4 w-4" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  This is your public identity for this post.
+                </p>
+              </div>
+            </div>
+
+            <Button
+              onClick={() => setShowKeypairDialog(false)}
+              className="w-full"
+            >
+              I've Saved My Keys
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

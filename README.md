@@ -41,11 +41,20 @@ A comprehensive Nostr client implementing multiple NIPs for a rich social media 
 - **Requires login** and author ownership
 - Note: Deletion not guaranteed across all relays
 
+#### NIP-18: Reposts
+- Repost text notes to your followers (kind 6)
+- Generic reposts for other event types (kind 16)
+- Repost counter showing total reposts
+- Visual indicator when you've reposted
+- **Requires login** to repost
+
 ### Additional Features
 
 #### Anonymous Posting
 - Post without logging in
 - Each anonymous post uses a new keypair
+- Keypair displayed after posting (nsec/npub)
+- Save keys to manage anonymous posts later
 - Perfect for privacy-focused users
 - Replying anonymously is supported
 

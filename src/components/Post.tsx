@@ -27,12 +27,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Edit, MessageSquare, History, AlertTriangle, Send, CheckCircle, Trash2 } from "lucide-react";
+import { Edit, MessageSquare, History, AlertTriangle, Send, CheckCircle, Trash2, Repeat2 } from "lucide-react";
 import { useAuthor } from "@/hooks/useAuthor";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useEditProposals, useCreateEdit, useAcceptEditProposal } from "@/hooks/useEditProposals";
 import { useReplies } from "@/hooks/usePosts";
 import { useDeletePost } from "@/hooks/useDeletePost";
+import { useReposts, useRepost, useHasReposted } from "@/hooks/useReposts";
 import { ReactionButtons } from "@/components/ReactionButtons";
 import { NoteContent } from "@/components/NoteContent";
 import { genUserName } from "@/lib/genUserName";
@@ -104,9 +105,12 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
   const author = useAuthor(event.pubkey);
   const { data: edits } = useEditProposals(event.id, event.pubkey);
   const { data: replies } = useReplies(event.id);
+  const { data: reposts } = useReposts(event.id);
   const { mutateAsync: createEdit } = useCreateEdit();
   const { mutateAsync: acceptProposal } = useAcceptEditProposal();
   const { mutateAsync: deletePost } = useDeletePost();
+  const { mutateAsync: createRepost } = useRepost();
+  const hasReposted = useHasReposted(event.id);
   const { toast } = useToast();
 
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -174,6 +178,34 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
       toast({
         title: "Error",
         description: error instanceof Error ? error.message : "Failed to delete post",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleRepost = async () => {
+    if (!user) {
+      toast({
+        title: "Login Required",
+        description: "You must be logged in to repost",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      await createRepost({
+        event,
+      });
+
+      toast({
+        title: "Reposted",
+        description: "Post has been reposted to your followers",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to repost",
         variant: "destructive",
       });
     }
@@ -284,6 +316,22 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
               )}
             </Button>
           )}
+
+          {/* Repost Button */}
+          <Button
+            variant={hasReposted ? "default" : "outline"}
+            size="sm"
+            onClick={handleRepost}
+            disabled={!user}
+          >
+            <Repeat2 className="h-4 w-4 mr-2" />
+            Repost
+            {reposts && reposts.length > 0 && (
+              <Badge variant="secondary" className="ml-2">
+                {reposts.length}
+              </Badge>
+            )}
+          </Button>
 
           {user && (
             <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
