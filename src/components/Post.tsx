@@ -36,7 +36,9 @@ import { useDeletePost } from "@/hooks/useDeletePost";
 import { useReposts, useRepost, useUserRepost, useDeleteRepost } from "@/hooks/useReposts";
 import { useQuotes, useUserQuote, useDeleteQuote } from "@/hooks/useQuotes";
 import { useQuote } from "@/hooks/useQuote";
+import { getThreadInfo } from "@/hooks/usePosts";
 import { ReactionButtons } from "@/components/ReactionButtons";
+import { ParentPostPreview } from "@/components/ParentPostPreview";
 import { NoteContent } from "@/components/NoteContent";
 import { genUserName } from "@/lib/genUserName";
 import { useToast } from "@/hooks/useToast";
@@ -140,6 +142,10 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
   const displayContent = edits?.latestEdit?.content || event.content;
   const hasEdits = (edits?.authorEdits.length || 0) > 0;
   const hasProposals = (edits?.proposals.length || 0) > 0;
+
+  // Check if this is a reply and get parent info
+  const threadInfo = getThreadInfo(event);
+  const parentId = threadInfo.replyId || threadInfo.rootId;
 
   const [showContent, setShowContent] = useState(!hasContentWarning);
 
@@ -357,6 +363,14 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
       </CardHeader>
 
       <CardContent className="pb-3 space-y-3">
+        {/* Show parent post if this is a reply */}
+        {parentId && (
+          <ParentPostPreview
+            parentId={parentId}
+            label={threadInfo.isTopLevelReply ? "Replying to thread" : "Replying to"}
+          />
+        )}
+
         {hasContentWarning && !showContent && (
           <div className="p-4 border rounded-lg bg-muted/50 space-y-3">
             <div className="flex items-center gap-2 text-muted-foreground">

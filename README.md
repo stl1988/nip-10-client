@@ -11,6 +11,8 @@ A comprehensive Nostr client implementing multiple NIPs for a rich social media 
 - Proper NIP-10 compliant `e` tag structure
 - Thread context and navigation
 - Reply functionality with proper parent references
+- Parent post preview shown on replies
+- Click parent preview to view full thread
 
 #### NIP-25: Reactions
 - Like (+) and dislike (-) reactions (kind 7)
