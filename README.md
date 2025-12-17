@@ -44,9 +44,13 @@ A comprehensive Nostr client implementing multiple NIPs for a rich social media 
 #### NIP-18: Reposts
 - Repost text notes to your followers (kind 6)
 - Generic reposts for other event types (kind 16)
+- Quote posts with your own commentary (kind 1 with q tags)
 - Repost counter showing total reposts
+- Quote counter showing total quotes
 - Visual indicator when you've reposted
-- **Requires login** to repost
+- Toggle repost on/off (unrepost)
+- Delete quote posts
+- **Requires login** to repost or quote
 
 ### Additional Features
 
@@ -132,6 +136,26 @@ Click the same reaction again to remove it.
 4. Post may take time to disappear from all relays
 
 **Important**: Deletion is not guaranteed. Some relays or clients may choose to ignore deletion requests.
+
+### Reposts and Quotes
+
+**Reposting** (login required):
+1. Click "Repost" button to share to your followers
+2. Button changes to "Unrepost" - click again to remove
+3. Repost count shows total reposts
+4. Uses kind 6 for text notes, kind 16 for other kinds
+
+**Quote Posts** (login required):
+1. Click "Quote" button
+2. Add your own commentary
+3. See a preview of the original post
+4. Click "Post Quote" to publish
+5. Your quote is a new kind 1 post with q tags
+
+**Delete Quote** (login required):
+1. If you've quoted a post, "Delete Quote" button appears
+2. Click to remove your quote post
+3. Confirmation dialog before deletion
 
 ### Content Warnings
 

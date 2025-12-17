@@ -27,13 +27,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Edit, MessageSquare, History, AlertTriangle, Send, CheckCircle, Trash2, Repeat2 } from "lucide-react";
+import { Edit, MessageSquare, History, AlertTriangle, Send, CheckCircle, Trash2, Repeat2, Quote } from "lucide-react";
 import { useAuthor } from "@/hooks/useAuthor";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useEditProposals, useCreateEdit, useAcceptEditProposal } from "@/hooks/useEditProposals";
 import { useReplies } from "@/hooks/usePosts";
 import { useDeletePost } from "@/hooks/useDeletePost";
-import { useReposts, useRepost, useHasReposted } from "@/hooks/useReposts";
+import { useReposts, useRepost, useUserRepost, useDeleteRepost } from "@/hooks/useReposts";
+import { useQuotes, useUserQuote, useDeleteQuote } from "@/hooks/useQuotes";
+import { useQuote } from "@/hooks/useQuote";
 import { ReactionButtons } from "@/components/ReactionButtons";
 import { NoteContent } from "@/components/NoteContent";
 import { genUserName } from "@/lib/genUserName";
@@ -106,18 +108,25 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
   const { data: edits } = useEditProposals(event.id, event.pubkey);
   const { data: replies } = useReplies(event.id);
   const { data: reposts } = useReposts(event.id);
+  const { data: quotes } = useQuotes(event.id);
   const { mutateAsync: createEdit } = useCreateEdit();
   const { mutateAsync: acceptProposal } = useAcceptEditProposal();
   const { mutateAsync: deletePost } = useDeletePost();
   const { mutateAsync: createRepost } = useRepost();
-  const hasReposted = useHasReposted(event.id);
+  const { mutateAsync: createQuote } = useQuote();
+  const { mutateAsync: deleteRepost } = useDeleteRepost();
+  const { mutateAsync: deleteQuote } = useDeleteQuote();
+  const userRepost = useUserRepost(event.id);
+  const userQuote = useUserQuote(event.id);
   const { toast } = useToast();
 
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showHistoryDialog, setShowHistoryDialog] = useState(false);
   const [showProposalsDialog, setShowProposalsDialog] = useState(false);
+  const [showQuoteDialog, setShowQuoteDialog] = useState(false);
   const [editContent, setEditContent] = useState('');
   const [proposalSummary, setProposalSummary] = useState('');
+  const [quoteContent, setQuoteContent] = useState('');
 
   const metadata = author.data?.metadata;
   const displayName = metadata?.display_name || metadata?.name || genUserName(event.pubkey);
@@ -193,6 +202,29 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
       return;
     }
 
+    // If user has already reposted, delete it
+    if (userRepost) {
+      try {
+        await deleteRepost({
+          repostEventId: userRepost.id,
+          originalEventId: event.id,
+        });
+
+        toast({
+          title: "Repost Removed",
+          description: "Your repost has been removed",
+        });
+      } catch (error) {
+        toast({
+          title: "Error",
+          description: error instanceof Error ? error.message : "Failed to remove repost",
+          variant: "destructive",
+        });
+      }
+      return;
+    }
+
+    // Create new repost
     try {
       await createRepost({
         event,
@@ -206,6 +238,53 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
       toast({
         title: "Error",
         description: error instanceof Error ? error.message : "Failed to repost",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleQuote = async () => {
+    if (!quoteContent.trim()) return;
+
+    try {
+      await createQuote({
+        event,
+        quoteContent: quoteContent.trim(),
+      });
+
+      toast({
+        title: "Quote Posted",
+        description: "Your quote post has been published",
+      });
+
+      setQuoteContent('');
+      setShowQuoteDialog(false);
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to post quote",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDeleteQuote = async () => {
+    if (!userQuote) return;
+
+    try {
+      await deleteQuote({
+        quoteEventId: userQuote.id,
+        originalEventId: event.id,
+      });
+
+      toast({
+        title: "Quote Deleted",
+        description: "Your quote post has been deleted",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to delete quote",
         variant: "destructive",
       });
     }
@@ -319,19 +398,103 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
 
           {/* Repost Button */}
           <Button
-            variant={hasReposted ? "default" : "outline"}
+            variant={userRepost ? "default" : "outline"}
             size="sm"
             onClick={handleRepost}
             disabled={!user}
           >
             <Repeat2 className="h-4 w-4 mr-2" />
-            Repost
+            {userRepost ? 'Unrepost' : 'Repost'}
             {reposts && reposts.length > 0 && (
               <Badge variant="secondary" className="ml-2">
                 {reposts.length}
               </Badge>
             )}
           </Button>
+
+          {/* Quote Button */}
+          {user && !userQuote && (
+            <Dialog open={showQuoteDialog} onOpenChange={setShowQuoteDialog}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <Quote className="h-4 w-4 mr-2" />
+                  Quote
+                  {quotes && quotes.length > 0 && (
+                    <Badge variant="secondary" className="ml-2">
+                      {quotes.length}
+                    </Badge>
+                  )}
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>Quote Post</DialogTitle>
+                  <DialogDescription>
+                    Add your own commentary to this post
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Your Commentary</Label>
+                    <Textarea
+                      value={quoteContent}
+                      onChange={(e) => setQuoteContent(e.target.value)}
+                      className="min-h-32"
+                      placeholder="Add your thoughts about this post..."
+                    />
+                  </div>
+
+                  <div className="p-4 border rounded-lg bg-muted/50">
+                    <p className="text-sm font-medium mb-2">Quoting:</p>
+                    <div className="flex items-center gap-2 mb-2">
+                      <Avatar className="h-6 w-6">
+                        <AvatarImage src={avatar} />
+                        <AvatarFallback>{displayName[0]?.toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      <span className="text-sm font-medium">{displayName}</span>
+                    </div>
+                    <p className="text-sm text-muted-foreground line-clamp-3">
+                      {displayContent}
+                    </p>
+                  </div>
+
+                  <Button onClick={handleQuote} disabled={!quoteContent.trim()}>
+                    <Send className="h-4 w-4 mr-2" />
+                    Post Quote
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          )}
+
+          {/* Delete Quote Button - if user has quoted */}
+          {userQuote && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <Quote className="h-4 w-4 mr-2" />
+                  Delete Quote
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete Quote Post</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Are you sure you want to delete your quote post? This will remove your commentary.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={handleDeleteQuote}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Delete Quote
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
 
           {user && (
             <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
