@@ -1,6 +1,6 @@
 # NIP-10 Client
 
-A comprehensive Nostr client implementing multiple NIPs for a rich social media experience with text notes, threads, reactions, and collaborative editing.
+A comprehensive Nostr client implementing multiple NIPs for a rich social media experience with text notes, threads, reactions, and collaborative editing. **Now available as a Progressive Web App (PWA)** - install it on your device for offline access and a native app experience!
 
 ## Features
 
@@ -85,6 +85,15 @@ A comprehensive Nostr client implementing multiple NIPs for a rich social media 
 - Smooth animations and transitions
 - Skeleton loading states
 - Empty state handling
+
+#### Progressive Web App (PWA)
+- **Install as native app** on mobile and desktop
+- **Offline support** with service worker caching
+- **Fast loading** with cached assets
+- **Auto-updates** with update notifications
+- **App-like experience** when installed
+- Cached images and media for faster browsing
+- Works offline for previously viewed content
 
 #### Navigation & Feeds
 - **Profile Pages**: Click on avatars/names to view user profiles
@@ -179,6 +188,31 @@ When creating a post:
 **Recommended Blossom Servers**:
 - `blossom.primal.net` (default, tested and working)
 - `nostr.download` (alternative option)
+
+### Installing as a Progressive Web App
+
+**Mobile (iOS)**:
+1. Open app in Safari
+2. Tap Share button → "Add to Home Screen"
+3. App opens in standalone mode
+
+**Mobile (Android)**:
+1. Open app in Chrome/Firefox
+2. Tap "Install app" in menu or use the install prompt
+3. App appears on home screen
+
+**Desktop**:
+1. Look for install icon (⊕) in address bar
+2. Or click "Install" in the app prompt
+3. App opens in its own window
+
+**Benefits**:
+- Works offline with cached content
+- Faster loading with cached assets
+- App-like experience without browser UI
+- Automatic updates in the background
+
+For detailed PWA documentation, see [`docs/PWA.md`](docs/PWA.md)
 
 ## NIP-10 Thread Structure
 

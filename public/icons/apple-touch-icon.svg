@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="115" fill="url(#gradient)"/>
+  <defs>
+    <linearGradient id="gradient" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#ec4899"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- Network nodes representing Nostr protocol -->
+  <circle cx="256" cy="140" r="24" fill="white" opacity="0.9"/>
+  <circle cx="180" cy="256" r="24" fill="white" opacity="0.9"/>
+  <circle cx="332" cy="256" r="24" fill="white" opacity="0.9"/>
+  <circle cx="256" cy="372" r="24" fill="white" opacity="0.9"/>
+  
+  <!-- Connection lines -->
+  <line x1="256" y1="140" x2="180" y2="256" stroke="white" stroke-width="4" opacity="0.6"/>
+  <line x1="256" y1="140" x2="332" y2="256" stroke="white" stroke-width="4" opacity="0.6"/>
+  <line x1="180" y1="256" x2="256" y2="372" stroke="white" stroke-width="4" opacity="0.6"/>
+  <line x1="332" y1="256" x2="256" y2="372" stroke="white" stroke-width="4" opacity="0.6"/>
+  <line x1="180" y1="256" x2="332" y2="256" stroke="white" stroke-width="4" opacity="0.6"/>
+  
+  <!-- Central hub -->
+  <circle cx="256" cy="256" r="40" fill="white"/>
+  <circle cx="256" cy="256" r="32" fill="url(#gradient)"/>
+  
+  <!-- "N" for Nostr in the center -->
+  <text x="256" y="276" font-family="Arial, sans-serif" font-size="56" font-weight="bold" fill="white" text-anchor="middle">N</text>
+</svg>
