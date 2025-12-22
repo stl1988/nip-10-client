@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { nip19 } from "nostr-tools";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -23,11 +24,19 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Edit, MessageSquare, History, AlertTriangle, Send, CheckCircle, Trash2, Repeat2, Quote } from "lucide-react";
+import { Edit, MessageSquare, History, AlertTriangle, Send, CheckCircle, Trash2, Repeat2, Quote, MoreVertical, Copy, Check } from "lucide-react";
 import { useAuthor } from "@/hooks/useAuthor";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useEditProposals, useCreateEdit, useAcceptEditProposal } from "@/hooks/useEditProposals";
@@ -42,6 +51,8 @@ import { ParentPostPreview } from "@/components/ParentPostPreview";
 import { NoteContent } from "@/components/NoteContent";
 import { genUserName } from "@/lib/genUserName";
 import { useToast } from "@/hooks/useToast";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { useAppContext } from "@/hooks/useAppContext";
 import type { NostrEvent } from "@nostrify/nostrify";
 
 interface PostProps {
@@ -105,6 +116,9 @@ function ProposalItem({ proposal, summary, onAccept }: ProposalItemProps) {
 
 export function Post({ event, showReplies = false, onReply }: PostProps) {
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const { copy, copiedText } = useCopyToClipboard();
+  const { config } = useAppContext();
   const { user } = useCurrentUser();
   const author = useAuthor(event.pubkey);
   const { data: edits } = useEditProposals(event.id, event.pubkey);
@@ -120,7 +134,6 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
   const { mutateAsync: deleteQuote } = useDeleteQuote();
   const userRepost = useUserRepost(event.id);
   const userQuote = useUserQuote(event.id);
-  const { toast } = useToast();
 
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showHistoryDialog, setShowHistoryDialog] = useState(false);
@@ -359,6 +372,66 @@ export function Post({ event, showReplies = false, onReply }: PostProps) {
               )}
             </div>
           </div>
+
+          {/* Copy dropdown menu */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel>Copy Identifier</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => {
+                  const note = nip19.noteEncode(event.id);
+                  copy(note, 'Copied note ID to clipboard');
+                }}
+              >
+                {copiedText?.startsWith('note1') ? (
+                  <Check className="mr-2 h-4 w-4" />
+                ) : (
+                  <Copy className="mr-2 h-4 w-4" />
+                )}
+                Copy note ID
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  // Get relay URLs from config
+                  const relays = config.relayMetadata.relays
+                    .filter(r => r.read)
+                    .map(r => r.url);
+
+                  const nevent = nip19.neventEncode({
+                    id: event.id,
+                    author: event.pubkey,
+                    relays: relays.slice(0, 3), // Include up to 3 relays
+                  });
+                  copy(nevent, 'Copied nevent to clipboard');
+                }}
+              >
+                {copiedText?.startsWith('nevent1') ? (
+                  <Check className="mr-2 h-4 w-4" />
+                ) : (
+                  <Copy className="mr-2 h-4 w-4" />
+                )}
+                Copy nevent
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  copy(event.id, 'Copied event ID (hex) to clipboard');
+                }}
+              >
+                {copiedText === event.id ? (
+                  <Check className="mr-2 h-4 w-4" />
+                ) : (
+                  <Copy className="mr-2 h-4 w-4" />
+                )}
+                Copy event ID (hex)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </CardHeader>
 

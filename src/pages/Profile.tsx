@@ -1,32 +1,54 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
+import { nip19 } from 'nostr-tools';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ArrowLeft, ExternalLink, Copy, MoreVertical, Check } from 'lucide-react';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useUserPosts, getThreadInfo } from '@/hooks/usePosts';
 import { Post } from '@/components/Post';
 import { CreatePostForm } from '@/components/CreatePostForm';
 import { genUserName } from '@/lib/genUserName';
 import { LoginArea } from '@/components/auth/LoginArea';
+import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
+import { useAppContext } from '@/hooks/useAppContext';
 
 export default function Profile() {
   const { npub } = useParams<{ npub: string }>();
   const navigate = useNavigate();
   const [showReplyForm, setShowReplyForm] = useState<string | null>(null);
-  
-  // For this example, we'll assume npub is actually a hex pubkey
-  // In production, you'd decode the npub using nip19
-  const pubkey = npub;
-  
+  const { copy, copiedText } = useCopyToClipboard();
+  const { config } = useAppContext();
+
+  // npub parameter can be either hex pubkey or npub
+  let pubkey: string | undefined;
+  try {
+    if (npub?.startsWith('npub1')) {
+      const decoded = nip19.decode(npub);
+      pubkey = decoded.type === 'npub' ? decoded.data : undefined;
+    } else {
+      pubkey = npub;
+    }
+  } catch {
+    pubkey = npub;
+  }
+
   const author = useAuthor(pubkey);
   const { data: posts, isLoading: postsLoading, refetch } = useUserPosts(pubkey, 50);
-  
+
   const metadata = author.data?.metadata;
   const displayName = metadata?.display_name || metadata?.name || genUserName(pubkey || '');
   const avatar = metadata?.picture;
@@ -34,11 +56,11 @@ export default function Profile() {
   const banner = metadata?.banner;
   const website = metadata?.website;
   const nip05 = metadata?.nip05;
-  
+
   // Separate posts and replies
   const rootPosts = posts?.filter(post => !getThreadInfo(post).isReply) || [];
   const replies = posts?.filter(post => getThreadInfo(post).isReply) || [];
-  
+
   useSeoMeta({
     title: `${displayName} - NIP-10 Client`,
     description: about || `Profile of ${displayName}`,
@@ -89,12 +111,12 @@ export default function Profile() {
           <Card className="overflow-hidden">
             {/* Banner */}
             {banner && (
-              <div 
+              <div
                 className="h-48 bg-cover bg-center"
                 style={{ backgroundImage: `url(${banner})` }}
               />
             )}
-            
+
             <CardHeader className="space-y-4">
               <div className="flex items-start gap-4">
                 <Avatar className="h-24 w-24 border-4 border-background -mt-12">
@@ -103,25 +125,93 @@ export default function Profile() {
                     {displayName[0]?.toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
-                
+
                 <div className="flex-1 pt-2">
-                  <h2 className="text-2xl font-bold">{displayName}</h2>
-                  {nip05 && (
-                    <Badge variant="secondary" className="mt-1">
-                      {nip05}
-                    </Badge>
-                  )}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-2xl font-bold">{displayName}</h2>
+                      {nip05 && (
+                        <Badge variant="secondary" className="mt-1">
+                          {nip05}
+                        </Badge>
+                      )}
+                    </div>
+
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon">
+                          <MoreVertical className="h-5 w-5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-56">
+                        <DropdownMenuLabel>Copy Identifier</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => {
+                            if (pubkey) {
+                              const npubEncoded = nip19.npubEncode(pubkey);
+                              copy(npubEncoded, 'Copied npub to clipboard');
+                            }
+                          }}
+                        >
+                          {copiedText?.startsWith('npub1') ? (
+                            <Check className="mr-2 h-4 w-4" />
+                          ) : (
+                            <Copy className="mr-2 h-4 w-4" />
+                          )}
+                          Copy npub
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            if (pubkey) {
+                              // Get relay URLs from config
+                              const relays = config.relayMetadata.relays
+                                .filter(r => r.read)
+                                .map(r => r.url);
+
+                              const nprofile = nip19.nprofileEncode({
+                                pubkey,
+                                relays: relays.slice(0, 3), // Include up to 3 relays
+                              });
+                              copy(nprofile, 'Copied nprofile to clipboard');
+                            }
+                          }}
+                        >
+                          {copiedText?.startsWith('nprofile1') ? (
+                            <Check className="mr-2 h-4 w-4" />
+                          ) : (
+                            <Copy className="mr-2 h-4 w-4" />
+                          )}
+                          Copy nprofile
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            if (pubkey) {
+                              copy(pubkey, 'Copied pubkey (hex) to clipboard');
+                            }
+                          }}
+                        >
+                          {copiedText === pubkey ? (
+                            <Check className="mr-2 h-4 w-4" />
+                          ) : (
+                            <Copy className="mr-2 h-4 w-4" />
+                          )}
+                          Copy pubkey (hex)
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </div>
               </div>
-              
+
               {about && (
                 <p className="text-muted-foreground">{about}</p>
               )}
-              
+
               {website && (
-                <a 
-                  href={website} 
-                  target="_blank" 
+                <a
+                  href={website}
+                  target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
                 >
@@ -129,7 +219,7 @@ export default function Profile() {
                   {website}
                 </a>
               )}
-              
+
               <div className="flex gap-2 text-sm text-muted-foreground">
                 <span className="truncate max-w-xs" title={pubkey}>
                   {pubkey?.slice(0, 8)}...{pubkey?.slice(-8)}
@@ -148,7 +238,7 @@ export default function Profile() {
                 Replies ({replies.length})
               </TabsTrigger>
             </TabsList>
-            
+
             <TabsContent value="posts" className="space-y-4 mt-6">
               {postsLoading ? (
                 <div className="space-y-4">
@@ -176,7 +266,7 @@ export default function Profile() {
                         showReplies={true}
                         onReply={() => setShowReplyForm(showReplyForm === post.id ? null : post.id)}
                       />
-                      
+
                       {showReplyForm === post.id && (
                         <div className="ml-8 border-l-2 border-purple-200 dark:border-purple-800 pl-4">
                           <CreatePostForm
@@ -202,7 +292,7 @@ export default function Profile() {
                 </Card>
               )}
             </TabsContent>
-            
+
             <TabsContent value="replies" className="space-y-4 mt-6">
               {postsLoading ? (
                 <div className="space-y-4">
