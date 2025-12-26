@@ -14,6 +14,7 @@ import { ThumbsUp, ThumbsDown, Smile } from "lucide-react";
 import { useReactions, useReaction, useUserReaction } from "@/hooks/useReactions";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useToast } from "@/hooks/useToast";
+import { ZapButton } from "@/components/ZapButton";
 import type { NostrEvent } from "@nostrify/nostrify";
 
 interface ReactionButtonsProps {
@@ -54,7 +55,7 @@ export function ReactionButtons({ event, relayHint }: ReactionButtonsProps) {
           reactionEventId: existingReaction.id,
           targetEventId: event.id,
         });
-        
+
         toast({
           title: "Reaction Removed",
           description: "Your reaction has been removed",
@@ -85,7 +86,7 @@ export function ReactionButtons({ event, relayHint }: ReactionButtonsProps) {
 
   const handleCustomReaction = async () => {
     if (!customEmoji.trim()) return;
-    
+
     await handleReaction(customEmoji.trim());
     setCustomEmoji('');
     setShowCustomDialog(false);
@@ -125,6 +126,11 @@ export function ReactionButtons({ event, relayHint }: ReactionButtonsProps) {
       >
         <ThumbsDown className="h-4 w-4" />
         {dislikesCount > 0 && <span>{dislikesCount}</span>}
+      </Button>
+
+      {/* Zap Button */}
+      <Button variant="outline" size="sm" asChild className="gap-1.5">
+        <ZapButton target={event as any} showCount={true} />
       </Button>
 
       {/* Custom Reaction Dialog */}
@@ -171,8 +177,8 @@ export function ReactionButtons({ event, relayHint }: ReactionButtonsProps) {
                 <p className="text-sm text-muted-foreground">Existing reactions:</p>
                 <div className="flex flex-wrap gap-2">
                   {Object.entries(customReactions).map(([content, count]) => (
-                    <Badge 
-                      key={content} 
+                    <Badge
+                      key={content}
                       variant="outline"
                       className="cursor-pointer hover:bg-accent"
                       onClick={() => {
@@ -192,8 +198,8 @@ export function ReactionButtons({ event, relayHint }: ReactionButtonsProps) {
 
       {/* Display custom reactions as badges */}
       {Object.entries(customReactions).slice(0, 3).map(([content, count]) => (
-        <Badge 
-          key={content} 
+        <Badge
+          key={content}
           variant="secondary"
           className="cursor-pointer"
           onClick={() => user && handleReaction(content)}

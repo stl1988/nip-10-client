@@ -16,15 +16,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ArrowLeft, ExternalLink, Copy, MoreVertical, Check } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Copy, MoreVertical, Check, UserPlus, UserMinus, Zap } from 'lucide-react';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useUserPosts, getThreadInfo } from '@/hooks/usePosts';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useFollowUser, useIsFollowing } from '@/hooks/useFollowUser';
 import { Post } from '@/components/Post';
 import { CreatePostForm } from '@/components/CreatePostForm';
+import { ZapDialog } from '@/components/ZapDialog';
 import { genUserName } from '@/lib/genUserName';
 import { LoginArea } from '@/components/auth/LoginArea';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { useAppContext } from '@/hooks/useAppContext';
+import { useToast } from '@/hooks/useToast';
 
 export default function Profile() {
   const { npub } = useParams<{ npub: string }>();
@@ -32,6 +36,8 @@ export default function Profile() {
   const [showReplyForm, setShowReplyForm] = useState<string | null>(null);
   const { copy, copiedText } = useCopyToClipboard();
   const { config } = useAppContext();
+  const { user } = useCurrentUser();
+  const { toast } = useToast();
 
   // npub parameter can be either hex pubkey or npub
   let pubkey: string | undefined;
@@ -45,6 +51,10 @@ export default function Profile() {
   } catch {
     pubkey = npub;
   }
+
+  const isFollowing = useIsFollowing(pubkey);
+  const { mutate: followUser, isPending: isFollowPending } = useFollowUser();
+  const isOwnProfile = user?.pubkey === pubkey;
 
   const author = useAuthor(pubkey);
   const { data: posts, isLoading: postsLoading, refetch } = useUserPosts(pubkey, 50);
@@ -137,7 +147,71 @@ export default function Profile() {
                       )}
                     </div>
 
-                    <DropdownMenu>
+                    <div className="flex items-center gap-2">
+                      {/* Follow/Unfollow Button */}
+                      {user && !isOwnProfile && (
+                        <Button
+                          variant={isFollowing ? "outline" : "default"}
+                          size="sm"
+                          onClick={() => {
+                            followUser(
+                              { pubkey: pubkey!, follow: !isFollowing },
+                              {
+                                onSuccess: () => {
+                                  toast({
+                                    title: isFollowing ? 'Unfollowed' : 'Following',
+                                    description: isFollowing
+                                      ? `Unfollowed ${displayName}`
+                                      : `Now following ${displayName}`,
+                                  });
+                                },
+                                onError: (error) => {
+                                  toast({
+                                    title: 'Error',
+                                    description: error instanceof Error ? error.message : 'Failed to update follow status',
+                                    variant: 'destructive',
+                                  });
+                                },
+                              }
+                            );
+                          }}
+                          disabled={isFollowPending}
+                        >
+                          {isFollowing ? (
+                            <>
+                              <UserMinus className="h-4 w-4 mr-2" />
+                              Unfollow
+                            </>
+                          ) : (
+                            <>
+                              <UserPlus className="h-4 w-4 mr-2" />
+                              Follow
+                            </>
+                          )}
+                        </Button>
+                      )}
+
+                      {/* Zap Button */}
+                      {user && !isOwnProfile && (metadata?.lud16 || metadata?.lud06) && (
+                        <ZapDialog
+                          target={{
+                            kind: 0,
+                            pubkey: pubkey!,
+                            created_at: Math.floor(Date.now() / 1000),
+                            id: '',
+                            sig: '',
+                            tags: [],
+                            content: '',
+                          } as any}
+                        >
+                          <Button variant="outline" size="sm">
+                            <Zap className="h-4 w-4 mr-2" />
+                            Zap
+                          </Button>
+                        </ZapDialog>
+                      )}
+
+                      <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon">
                           <MoreVertical className="h-5 w-5" />
@@ -200,6 +274,7 @@ export default function Profile() {
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
+                    </div>
                   </div>
                 </div>
               </div>
